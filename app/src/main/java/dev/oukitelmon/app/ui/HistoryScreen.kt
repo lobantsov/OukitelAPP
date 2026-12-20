@@ -1,0 +1,159 @@
+package dev.oukitelmon.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.PowerOff
+import androidx.compose.material.icons.filled.Power
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.oukitelmon.app.EventText
+import dev.oukitelmon.app.MainViewModel
+import dev.oukitelmon.protocol.EventType
+import dev.oukitelmon.protocol.StationEvent
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HistoryScreen(vm: MainViewModel, modifier: Modifier) {
+    val events by vm.events.collectAsStateWithLifecycle()
+    val background by vm.backgroundEnabled.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var confirmClear by remember { mutableStateOf(false) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.setBackground(true) }
+
+    fun enableBackground(on: Boolean) {
+        if (on && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setBackground(on)
+    }
+
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Стежити у фоні", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Сповіщення про зарядку і зникнення світла, навіть коли апка закрита. " +
+                                "Працює, поки є зв'язок зі станцією (вдома через Wi-Fi, поза домом через хмару).",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(background, ::enableBackground)
+                }
+            }
+        }
+        if (events.isEmpty()) {
+            item {
+                Text("Подій ще немає. Тут з'являться початок і кінець зарядки, зникнення і повернення світла.",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 24.dp))
+            }
+        }
+        var lastDay: String? = null
+        events.forEach { e ->
+            val day = dayLabel(e.timeMs)
+            if (day != lastDay) {
+                lastDay = day
+                item(key = "day-$day-${e.timeMs}") {
+                    Text(day, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                }
+            }
+            item(key = "${e.type}-${e.timeMs}") { EventRow(e) }
+        }
+        if (events.isNotEmpty()) item {
+            TextButton({ confirmClear = true }, Modifier.fillMaxWidth()) { Text("Очистити історію") }
+        }
+    }
+
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Очистити історію?") },
+        text = { Text("Усі збережені події буде видалено з телефона.") },
+        confirmButton = { TextButton({ confirmClear = false; vm.clearHistory() }) { Text("Очистити") } },
+        dismissButton = { TextButton({ confirmClear = false }) { Text("Скасувати") } },
+    )
+}
+
+@Composable
+private fun EventRow(e: StationEvent) {
+    val (icon, color) = style(e.type)
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(EventText.title(e), fontWeight = FontWeight.Medium)
+            val d = EventText.details(e)
+            if (d.isNotEmpty()) Text(d, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(e.timeMs)), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private fun style(t: EventType): Pair<ImageVector, Color> = when (t) {
+    EventType.CHARGE_STARTED -> Icons.Filled.Bolt to Green
+    EventType.CHARGE_FINISHED -> Icons.Filled.BatteryFull to Green
+    EventType.POWER_LOST -> Icons.Filled.PowerOff to Red
+    EventType.POWER_RESTORED -> Icons.Filled.Power to Green
+    EventType.LINK_LOST -> Icons.Filled.WifiOff to Amber
+    EventType.LINK_RESTORED -> Icons.Filled.Wifi to Amber
+}
+
+private fun dayLabel(ms: Long): String {
+    val c = Calendar.getInstance().apply { timeInMillis = ms }
+    val today = Calendar.getInstance()
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    fun same(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+    return when {
+        same(c, today) -> "Сьогодні"
+        same(c, yesterday) -> "Вчора"
+        else -> SimpleDateFormat("d MMMM", Locale.forLanguageTag("uk")).format(Date(ms))
+    }
+}

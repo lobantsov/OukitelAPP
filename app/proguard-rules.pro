@@ -1,0 +1,2 @@
+-keep class kotlinx.serialization.json.** { *; }
+-dontwarn org.slf4j.**
