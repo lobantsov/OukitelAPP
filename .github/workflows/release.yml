@@ -1,0 +1,62 @@
+name: Release APK
+
+# Every push to main becomes a release; the app on each phone then offers the update.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of the certificate the family's phones already have. Android refuses updates signed with any other.
+  EXPECTED_CERT: dbf01f6eef6f08a86577273a8375ae704c49729aa4f3f22384fa8dfecdc3f093
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the commit count is the version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Restore signing key
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE_BASE64 is missing, see README"
+            exit 1
+          fi
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -di > "$RUNNER_TEMP/debug.keystore"
+          echo "DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+
+      - name: Test and build
+        run: |
+          chmod +x gradlew
+          ./gradlew :protocol:test :app:assembleDebug
+
+      - name: Check the signature matches the installed app
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
+          grep -q "SHA-256 digest: $EXPECTED_CERT" certs.txt || { echo "::error::Signed with a different key"; exit 1; }
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.4.$(git rev-list --count HEAD)"
+          cp app/build/outputs/apk/debug/app-debug.apk oukitel-monitor.apk
+          git log -1 --format=%B > notes.txt
+          gh release create "$tag" oukitel-monitor.apk --target "$GITHUB_SHA" --title "$tag" --notes-file notes.txt --latest

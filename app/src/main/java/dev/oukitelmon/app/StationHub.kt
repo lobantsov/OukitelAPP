@@ -56,6 +56,23 @@ class StationHub(private val app: Context) {
         .flatMapLatest { it?.state ?: flowOf(StationState()) }
         .stateIn(scope, SharingStarted.Eagerly, StationState())
 
+    private val diagFile = File(app.filesDir, "diag.log")
+
+    /** Appends a timestamped diagnostic line (kept to the newest ~500 lines on disk). */
+    fun diag(msg: String) {
+        val line = java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + msg
+        scope.launch(Dispatchers.IO) {
+            synchronized(diagFile) {
+                diagFile.appendText(line + "\n")
+                if (diagFile.length() > 80_000) diagFile.writeText(diagFile.readLines().takeLast(500).joinToString("\n", postfix = "\n"))
+            }
+        }
+    }
+
+    suspend fun diagnostics(): String = withContext(Dispatchers.IO) {
+        synchronized(diagFile) { if (diagFile.exists()) diagFile.readLines().takeLast(300).joinToString("\n") else "" }
+    }
+
     private val _events = MutableStateFlow<List<StationEvent>>(emptyList())
     val events: StateFlow<List<StationEvent>> = _events.asStateFlow()
 
@@ -77,6 +94,7 @@ class StationHub(private val app: Context) {
     suspend fun init(): StationConfig? = initLock.withLock {
         if (!initialized) {
             initialized = true
+            diag("старт процесу апки, версія ${appVersion()}")
             store.load()?.let { setConfig(it, save = false) }
             _events.value = withContext(Dispatchers.IO) { eventLog.all() }
         }
@@ -90,7 +108,7 @@ class StationHub(private val app: Context) {
         _controller.value = StationController(cfg, scope, onConfigChanged = { c ->
             _config.value = c
             scope.launch { store.save(c) }
-        })
+        }, log = ::diag)
         startDetector()
         updateRunning()
     }
@@ -112,8 +130,15 @@ class StationHub(private val app: Context) {
         if (enabled) MonitorService.start(app) else MonitorService.stop(app)
     }
 
-    fun onUiVisible(visible: Boolean) { uiVisible = visible; updateRunning() }
-    fun onServiceActive(active: Boolean) { serviceActive = active; updateRunning() }
+    fun onUiVisible(visible: Boolean) {
+        if (visible != uiVisible) diag(if (visible) "апку відкрито" else "апку згорнуто")
+        uiVisible = visible; updateRunning()
+    }
+
+    fun onServiceActive(active: Boolean) {
+        if (active != serviceActive) diag(if (active) "фоновий моніторинг запущено" else "фоновий моніторинг зупинено")
+        serviceActive = active; updateRunning()
+    }
 
     fun clearHistory() = scope.launch {
         withContext(Dispatchers.IO) { eventLog.clear() }
@@ -144,6 +169,7 @@ class StationHub(private val app: Context) {
                 }
                 val events = detector.onState(state.value, System.currentTimeMillis())
                 if (events.isNotEmpty()) {
+                    events.forEach { diag("подія: ${it.type}") }
                     withContext(Dispatchers.IO) { events.forEach(eventLog::append) }
                     _events.value = events.reversed() + _events.value
                     events.forEach { notifier.notifyEvent(it, _config.value?.name ?: "Oukitel") }
@@ -152,6 +178,10 @@ class StationHub(private val app: Context) {
             }
         }
     }
+
+    fun appVersion(): String = runCatching {
+        app.packageManager.getPackageInfo(app.packageName, 0).versionName
+    }.getOrNull() ?: "?"
 
     suspend fun backgroundWanted(): Boolean = app.settings.data.first()[bgKey] ?: false
 }

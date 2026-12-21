@@ -50,6 +50,8 @@ class StationController(
     private val onConfigChanged: (StationConfig) -> Unit = {},
     private val cloudPollMs: Long = 10_000,
     private val cloudPhaseMs: Long = 60_000,
+    /** Diagnostic sink: short human-readable lines about the link. */
+    private val log: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(StationState())
     val state: StateFlow<StationState> = _state.asStateFlow()
@@ -67,6 +69,7 @@ class StationController(
     fun setLive(value: Boolean) {
         if (value == live) return
         live = value
+        log(if (value) "режим: живий (екран апки відкритий)" else "режим: ощадний (фон)")
         if (job?.isActive == true) { stop(); start() } // reconnect in the new mode
     }
 
@@ -103,10 +106,20 @@ class StationController(
             val ip = findStation()
             if (ip != null) {
                 status(Link.CONNECTING, "Connecting to $ip")
+                log("LAN: підключення до $ip (${if (live) "живий" else "ощадний"})")
+                var reports = 0
+                var windowStart = System.currentTimeMillis()
                 try {
                     val s = LocalSession(ip, config.authKey, live = live)
                     session = s
-                    s.run { merge(it, Link.LAN) }
+                    s.run {
+                        merge(it, Link.LAN)
+                        reports++
+                        val now = System.currentTimeMillis()
+                        if (reports == 1) log("LAN: перші дані отримано")
+                        if (now - windowStart >= 600_000) { log("LAN: $reports звітів за 10 хв"); reports = 0; windowStart = now }
+                    }
+                    log("LAN: сесію перепідключено за планом")
                     authRetried = false
                     continue // planned recycle: reconnect at once
                 } catch (e: CancellationException) {
@@ -114,16 +127,19 @@ class StationController(
                 } catch (e: OukitelAuthException) {
                     session = null
                     if (!authRetried && config.hasCloud && refreshAuthKey()) { authRetried = true; continue }
+                    log("LAN: станція не прийняла ключ (${e.message})")
                     status(Link.OFFLINE, "Станція не прийняла ключ. Можливо, він змінився: вийди і введи новий.")
                     if (!config.hasCloud) { delay(30_000); continue }
                 } catch (e: OukitelException) {
                     session = null
+                    log("LAN: обрив після $reports звітів: ${e.message}")
                     status(_state.value.link, e.message)
                 }
             }
             if (config.hasCloud) {
                 cloudPhase()
             } else {
+                log("станцію не знайдено в мережі")
                 status(Link.OFFLINE, "Станцію не знайдено в цій Wi-Fi мережі")
                 delay(5_000)
             }
@@ -147,19 +163,23 @@ class StationController(
 
     private suspend fun cloudPhase() {
         val until = System.currentTimeMillis() + cloudPhaseMs
+        var logged = false
         while (System.currentTimeMillis() < until) {
             try {
                 ensureCloudLogin()
                 val values = cloud.businessAttributes(config.productKey, config.deviceKey)
                 merge(values, Link.CLOUD)
+                if (!logged) { log("хмара: отримано ${values.size} значень"); logged = true }
                 // back on the home Wi-Fi? leave the slow cloud path right away
                 if (config.lastIp?.let { reachable(it) } == true) return
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CloudAuthException) {
                 runCatching { cloud.login(config.email, config.password) }
+                log("хмара: помилка входу ${e.message}")
                 status(Link.OFFLINE, "Cloud: ${e.message}")
             } catch (e: Exception) {
+                log("хмара: ${e.message}")
                 status(Link.OFFLINE, "No connection: ${e.message}")
             }
             delay(cloudPollMs)

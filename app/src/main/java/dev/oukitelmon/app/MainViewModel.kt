@@ -153,6 +153,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearHistory() { hub.clearHistory() }
 
+    val appVersion: String get() = hub.appVersion()
+    suspend fun diagnostics(): String = "Oukitel Monitor ${hub.appVersion()}\n" + hub.diagnostics()
+
     fun toastShown() { _toast.value = null }
 
     /** Called from the activity lifecycle. */

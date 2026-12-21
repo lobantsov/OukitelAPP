@@ -243,6 +243,7 @@ private fun DashboardScreen(name: String, vm: MainViewModel) {
             Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            UpdateCard()
             BatteryCard(st)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PowerCard("Вхід", st.num(Tag.INPUT_POWER), Modifier.weight(1f),

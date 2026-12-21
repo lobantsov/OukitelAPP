@@ -45,6 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -64,6 +72,9 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier) {
     val background by vm.backgroundEnabled.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
+    var diagText by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.setBackground(true) }
 
     fun enableBackground(on: Boolean) {
@@ -109,6 +120,29 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier) {
         if (events.isNotEmpty()) item {
             TextButton({ confirmClear = true }, Modifier.fillMaxWidth()) { Text("Очистити історію") }
         }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Версія ${vm.appVersion}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton({ scope.launch { diagText = vm.diagnostics() } }) { Text("Діагностика") }
+            }
+        }
+    }
+
+    diagText?.let { text ->
+        AlertDialog(
+            onDismissRequest = { diagText = null },
+            title = { Text("Діагностика") },
+            text = {
+                Text(
+                    text.ifBlank { "Поки порожньо" },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = { TextButton({ clipboard.setText(AnnotatedString(text)); diagText = null }) { Text("Копіювати") } },
+            dismissButton = { TextButton({ diagText = null }) { Text("Закрити") } },
+        )
     }
 
     if (confirmClear) AlertDialog(
