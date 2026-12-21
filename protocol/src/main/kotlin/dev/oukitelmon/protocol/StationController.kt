@@ -60,15 +60,26 @@ class StationController(
 
     val canControl: Boolean get() = session?.isReady == true
 
+    /** true while someone looks at the screen (1 s updates); false = eco background monitoring. */
+    @Volatile var live: Boolean = true
+        private set
+
+    fun setLive(value: Boolean) {
+        if (value == live) return
+        live = value
+        if (job?.isActive == true) { stop(); start() } // reconnect in the new mode
+    }
+
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch { loop() }
     }
 
     fun stop() {
+        // Cancelling lets the session finish cleanly (it switches the station's fast mode off,
+        // then closes the socket within about a second).
         job?.cancel()
         job = null
-        session?.close()
         session = null
     }
 
@@ -93,7 +104,7 @@ class StationController(
             if (ip != null) {
                 status(Link.CONNECTING, "Connecting to $ip")
                 try {
-                    val s = LocalSession(ip, config.authKey)
+                    val s = LocalSession(ip, config.authKey, live = live)
                     session = s
                     s.run { merge(it, Link.LAN) }
                     authRetried = false

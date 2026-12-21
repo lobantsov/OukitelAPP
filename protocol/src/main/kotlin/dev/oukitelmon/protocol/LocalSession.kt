@@ -1,6 +1,8 @@
 package dev.oukitelmon.protocol
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -35,6 +37,13 @@ class LocalSession(
     private val readIntervalMs: Long = 60_000,
     /** Reconnect when no telemetry (cmd 20/17) arrives for this long, even if acks still flow. */
     private val telemetryTimeoutMs: Long = 15_000,
+    /**
+     * false = eco mode for background monitoring: no high-frequency reporting request (tag 100),
+     * which is what keeps the station awake and its display lit; just a gentle read every
+     * [ecoReadIntervalMs].
+     */
+    private val live: Boolean = true,
+    private val ecoReadIntervalMs: Long = 20_000,
     private val maxSessionMs: Long = 30 * 60_000,
     private val connectTimeoutMs: Int = 5_000,
 ) {
@@ -63,10 +72,14 @@ class LocalSession(
             val input = s.getInputStream()
             handshake(input)
             isReady = true
-            rearm(withRead = true)
+            if (live) rearm(withRead = true) else ecoPoll()
             coroutineScope {
                 val keepalive = launch {
                     var lastRead = System.currentTimeMillis()
+                    while (isActive && !live) {
+                        delay(ecoReadIntervalMs)
+                        ecoPoll()
+                    }
                     while (isActive) {
                         delay(rearmIntervalMs)
                         val now = System.currentTimeMillis()
@@ -83,8 +96,21 @@ class LocalSession(
                 }
             }
         } finally {
+            // let the station go back to normal (screen can sleep) once the live view closes
+            if (live && isReady) withContext(NonCancellable) {
+                runCatching {
+                    withTimeoutOrNull(1_000) {
+                        send(Cmd.WRITE, Ttlv.encode(Ttlv.NumField(Tag.HF_REPORTING, 0)), encrypt = true)
+                    }
+                }
+            }
             close()
         }
+    }
+
+    private suspend fun ecoPoll() {
+        send(Cmd.READ, readPayload(readTags), encrypt = true)
+        send(Cmd.HEARTBEAT, Ttlv.encode(Ttlv.NumField(1, 30), Ttlv.NumField(2, 1)), encrypt = true)
     }
 
     suspend fun setBool(tag: Int, value: Boolean) = send(Cmd.WRITE, Ttlv.encode(Ttlv.BoolField(tag, value)), encrypt = true)
@@ -116,7 +142,8 @@ class LocalSession(
             if (now - started > maxSessionMs) return // planned recycle, frees the Wi-Fi module's buffers
             // The station keeps acking writes even when it stops streaming (e.g. it lost its
             // cloud link), so only real telemetry counts as a sign of life.
-            if (now - lastTelemetry > telemetryTimeoutMs) throw OukitelException("Станція перестала надсилати дані")
+            val timeout = if (live) telemetryTimeoutMs else ecoReadIntervalMs * 3 + 5_000
+            if (now - lastTelemetry > timeout) throw OukitelException("Станція перестала надсилати дані")
             val n = try {
                 input.read(buf)
             } catch (_: SocketTimeoutException) {

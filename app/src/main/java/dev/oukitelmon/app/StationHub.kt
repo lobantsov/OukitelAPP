@@ -124,7 +124,11 @@ class StationHub(private val app: Context) {
     private fun updateRunning() {
         val c = _controller.value
         val needed = (uiVisible || serviceActive) && c != null
-        if (needed) { multicastLock.acquire(); c!!.start() } else { c?.stop(); multicastLock.release() }
+        if (needed) {
+            multicastLock.acquire()
+            c!!.setLive(uiVisible) // background-only: eco mode so the station can sleep
+            c.start()
+        } else { c?.stop(); multicastLock.release() }
     }
 
     private fun startDetector() {

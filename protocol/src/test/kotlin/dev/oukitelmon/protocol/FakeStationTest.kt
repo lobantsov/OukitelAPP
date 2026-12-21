@@ -90,4 +90,27 @@ class FakeStationTest {
         assertTrue(result.exceptionOrNull()?.message, result.exceptionOrNull() is OukitelException)
         server.close()
     }
+
+    @Test fun ecoModeNeverRequestsHighFrequency() = runBlocking {
+        val received = CopyOnWriteArrayList<Pair<Int, Map<Int, Any>>>()
+        val server = startFake(true, received)
+        val session = LocalSession("127.0.0.1", authKey, port = server.localPort, live = false, ecoReadIntervalMs = 200)
+        var reports = 0
+        val job = async { runCatching { session.run { reports++ } } }
+        withTimeout(5_000) { while (reports < 3) kotlinx.coroutines.delay(20) }
+        job.cancel(); session.close(); server.close()
+        assertTrue("no tag 100 writes in eco mode", received.none { it.first == Cmd.WRITE && it.second.containsKey(100) })
+    }
+
+    @Test fun liveModeTurnsHighFrequencyOffOnClose() = runBlocking {
+        val received = CopyOnWriteArrayList<Pair<Int, Map<Int, Any>>>()
+        val server = startFake(true, received)
+        val session = LocalSession("127.0.0.1", authKey, port = server.localPort)
+        val first = CompletableDeferred<Unit>()
+        val job = async { runCatching { session.run { first.complete(Unit) } } }
+        withTimeout(5_000) { first.await() }
+        job.cancel(); job.join()
+        withTimeout(5_000) { while (received.none { it.first == Cmd.WRITE && it.second[100] == 0L }) kotlinx.coroutines.delay(20) }
+        server.close()
+    }
 }
