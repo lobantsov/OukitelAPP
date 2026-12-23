@@ -50,6 +50,7 @@ class StationController(
     private val onConfigChanged: (StationConfig) -> Unit = {},
     private val cloudPollMs: Long = 10_000,
     private val cloudPhaseMs: Long = 60_000,
+    private val cloudBackgroundPollMs: Long = 30_000,
     /** Diagnostic sink: short human-readable lines about the link. */
     private val log: (String) -> Unit = {},
 ) {
@@ -103,6 +104,16 @@ class StationController(
     private suspend fun loop() {
         var authRetried = false
         while (scope.isActive) {
+            if (!live) {
+                if (config.hasCloud) cloudBackground()
+                else {
+                    // no cloud login: never wake the station from the background, wait for the app
+                    log("фон: без входу в хмару фон не працює (станцію не будимо)")
+                    status(Link.OFFLINE, "У фоні дані йдуть лише через хмару: увійди з поштою WonderFree")
+                    while (!live) delay(60_000)
+                }
+                continue
+            }
             val ip = findStation()
             if (ip != null) {
                 status(Link.CONNECTING, "Connecting to $ip")
@@ -175,14 +186,62 @@ class StationController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CloudAuthException) {
-                runCatching { cloud.login(config.email, config.password) }
-                log("хмара: помилка входу ${e.message}")
+                // token expired: sign in again and retry right away
+                val relogin = runCatching { cloud.login(config.email, config.password) }
+                log(if (relogin.isSuccess) "хмара: токен оновлено" else "хмара: повторний вхід не вдався: ${relogin.exceptionOrNull()?.message}")
                 status(Link.OFFLINE, "Cloud: ${e.message}")
+                if (relogin.isSuccess) continue
             } catch (e: Exception) {
                 log("хмара: ${e.message}")
                 status(Link.OFFLINE, "No connection: ${e.message}")
             }
             delay(cloudPollMs)
+        }
+    }
+
+    /**
+     * Background monitoring without touching the station: any LAN request that returns data
+     * needs the fast mode (tag 100), and that lights the station's screen. The station reports
+     * to the cloud on its own, so in the background we only read the cloud shadow.
+     */
+    private suspend fun cloudBackground() {
+        log("фон: лише хмара, станцію по Wi-Fi не чіпаємо")
+        var last: Map<Int, Any>? = null
+        var polls = 0
+        var changes = 0
+        var lastChangeMs = System.currentTimeMillis()
+        var windowStart = lastChangeMs
+        while (!live) {
+            try {
+                ensureCloudLogin()
+                val values = cloud.businessAttributes(config.productKey, config.deviceKey)
+                polls++
+                val now = System.currentTimeMillis()
+                if (last == null) log("хмара: отримано ${values.size} значень")
+                else if (values != last) {
+                    changes++
+                    val diff = values.filter { (k, v) -> last!![k] != v }.keys.take(6)
+                    log("хмара: дані змінились через ${(now - lastChangeMs) / 1000} с (теги ${diff.joinToString(",")})")
+                    lastChangeMs = now
+                }
+                last = values
+                merge(values, Link.CLOUD)
+                if (now - windowStart >= 600_000) {
+                    log("хмара: $changes змін за $polls опитувань (10 хв)")
+                    polls = 0; changes = 0; windowStart = now
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: CloudAuthException) {
+                val relogin = runCatching { cloud.login(config.email, config.password) }
+                log(if (relogin.isSuccess) "хмара: токен оновлено" else "хмара: повторний вхід не вдався: ${relogin.exceptionOrNull()?.message}")
+                if (relogin.isSuccess) continue
+                status(Link.OFFLINE, "Cloud: ${e.message}")
+            } catch (e: Exception) {
+                log("хмара: ${e.message}")
+                status(Link.OFFLINE, "No connection: ${e.message}")
+            }
+            delay(cloudBackgroundPollMs)
         }
     }
 

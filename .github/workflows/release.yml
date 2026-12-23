@@ -58,5 +58,5 @@ jobs:
         run: |
           tag="v0.4.$(git rev-list --count HEAD)"
           cp app/build/outputs/apk/debug/app-debug.apk oukitel-monitor.apk
-          git log -1 --format=%B > notes.txt
+          git log -1 --format=%B | sed -E '/^(Co-Authored-By|Claude-Session):/d' > notes.txt
           gh release create "$tag" oukitel-monitor.apk --target "$GITHUB_SHA" --title "$tag" --notes-file notes.txt --latest

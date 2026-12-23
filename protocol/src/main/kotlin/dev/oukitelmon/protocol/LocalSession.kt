@@ -38,12 +38,14 @@ class LocalSession(
     /** Reconnect when no telemetry (cmd 20/17) arrives for this long, even if acks still flow. */
     private val telemetryTimeoutMs: Long = 15_000,
     /**
-     * false = eco mode for background monitoring: no high-frequency reporting request (tag 100),
-     * which is what keeps the station awake and its display lit; just a gentle read every
-     * [ecoReadIntervalMs].
+     * false = eco mode for background monitoring. Keeping high-frequency reporting (tag 100) on
+     * keeps the station's display lit, but without it the station answers nothing (verified in
+     * the field: 0 reports to plain reads). So eco mode sends a short pulse every
+     * [ecoReadIntervalMs]: fast mode on, wait for fresh data, fast mode off again.
      */
     private val live: Boolean = true,
-    private val ecoReadIntervalMs: Long = 20_000,
+    private val ecoReadIntervalMs: Long = 60_000,
+    private val ecoPulseMaxMs: Long = 8_000,
     private val maxSessionMs: Long = 30 * 60_000,
     private val connectTimeoutMs: Int = 5_000,
 ) {
@@ -72,13 +74,14 @@ class LocalSession(
             val input = s.getInputStream()
             handshake(input)
             isReady = true
-            if (live) rearm(withRead = true) else ecoPoll()
+            lastTelemetry = System.currentTimeMillis()
+            if (live) rearm(withRead = true)
             coroutineScope {
                 val keepalive = launch {
                     var lastRead = System.currentTimeMillis()
                     while (isActive && !live) {
+                        ecoPulse()
                         delay(ecoReadIntervalMs)
-                        ecoPoll()
                     }
                     while (isActive) {
                         delay(rearmIntervalMs)
@@ -96,8 +99,8 @@ class LocalSession(
                 }
             }
         } finally {
-            // let the station go back to normal (screen can sleep) once the live view closes
-            if (live && isReady) withContext(NonCancellable) {
+            // let the station go back to normal (screen can sleep) once the session ends
+            if (isReady) withContext(NonCancellable) {
                 runCatching {
                     withTimeoutOrNull(1_000) {
                         send(Cmd.WRITE, Ttlv.encode(Ttlv.NumField(Tag.HF_REPORTING, 0)), encrypt = true)
@@ -108,9 +111,13 @@ class LocalSession(
         }
     }
 
-    private suspend fun ecoPoll() {
-        send(Cmd.READ, readPayload(readTags), encrypt = true)
-        send(Cmd.HEARTBEAT, Ttlv.encode(Ttlv.NumField(1, 30), Ttlv.NumField(2, 1)), encrypt = true)
+    /** Eco mode: fast reporting on just long enough to get one fresh snapshot, then off. */
+    private suspend fun ecoPulse() {
+        val before = lastTelemetry
+        rearm(withRead = true)
+        withTimeoutOrNull(ecoPulseMaxMs) { while (lastTelemetry == before) delay(200) }
+        delay(1_000) // the snapshot can arrive in several report frames
+        send(Cmd.WRITE, Ttlv.encode(Ttlv.NumField(Tag.HF_REPORTING, 0)), encrypt = true)
     }
 
     suspend fun setBool(tag: Int, value: Boolean) = send(Cmd.WRITE, Ttlv.encode(Ttlv.BoolField(tag, value)), encrypt = true)
@@ -134,7 +141,6 @@ class LocalSession(
     private suspend fun readLoop(input: InputStream, onReport: (Map<Int, Any>) -> Unit) {
         val buf = ByteArray(4096)
         val started = System.currentTimeMillis()
-        lastTelemetry = started
         socket?.soTimeout = 1_000
         while (true) {
             kotlin.coroutines.coroutineContext.ensureActive()

@@ -114,8 +114,13 @@ class CloudClient(val region: Region) {
             val text = conn.inputStream.bufferedReader().use { it.readText() }
             val body = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse { throw CloudException("Invalid JSON") }
             val c = (body["code"] as? JsonPrimitive)?.intOrNull
-            if (c in setOf(401, 4001, 1003)) throw CloudAuthException((body["msg"] as? JsonPrimitive)?.contentOrNull ?: "code $c")
-            if (c != null && c != 200 && c != 0) throw CloudException((body["msg"] as? JsonPrimitive)?.contentOrNull ?: "code $c")
+            val msg = (body["msg"] as? JsonPrimitive)?.contentOrNull ?: "code $c"
+            if (c in setOf(401, 4001, 1003)) throw CloudAuthException(msg)
+            // an expired session comes back as e.g. "Token validation failed" with another code
+            if (c != null && c != 200 && c != 0) {
+                if (msg.contains("token", ignoreCase = true)) throw CloudAuthException(msg)
+                throw CloudException(msg)
+            }
             body
         } catch (e: IOException) {
             throw CloudException("Network error: ${e.message}", e)

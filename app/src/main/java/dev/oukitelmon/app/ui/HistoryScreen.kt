@@ -77,7 +77,18 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier) {
     val clipboard = LocalClipboardManager.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.setBackground(true) }
 
+    fun askBatteryExemption() {
+        if (vm.isIgnoringBatteryOptimizations()) return
+        runCatching {
+            ctx.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(android.net.Uri.parse("package:" + ctx.packageName)),
+            )
+        }
+    }
+
     fun enableBackground(on: Boolean) {
+        if (on) askBatteryExemption() // otherwise the system may kill monitoring at night
         if (on && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setBackground(on)

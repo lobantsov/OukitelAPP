@@ -155,6 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val appVersion: String get() = hub.appVersion()
     suspend fun diagnostics(): String = "Oukitel Monitor ${hub.appVersion()}\n" + hub.diagnostics()
+    fun isIgnoringBatteryOptimizations(): Boolean = hub.isIgnoringBatteryOptimizations()
 
     fun toastShown() { _toast.value = null }
 

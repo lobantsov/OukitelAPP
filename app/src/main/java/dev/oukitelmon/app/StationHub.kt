@@ -69,9 +69,19 @@ class StationHub(private val app: Context) {
         }
     }
 
-    suspend fun diagnostics(): String = withContext(Dispatchers.IO) {
-        synchronized(diagFile) { if (diagFile.exists()) diagFile.readLines().takeLast(300).joinToString("\n") else "" }
+    suspend fun diagnostics(): String {
+        val pm = app.getSystemService(android.os.PowerManager::class.java)
+        val header = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n" +
+            "стежити у фоні: ${if (backgroundWanted()) "так" else "ні"}, сервіс працює: ${if (serviceActive) "так" else "ні"}, " +
+            "оптимізація батареї: ${if (pm.isIgnoringBatteryOptimizations(app.packageName)) "вимкнена" else "УВІМКНЕНА"}\n"
+        val body = withContext(Dispatchers.IO) {
+            synchronized(diagFile) { if (diagFile.exists()) diagFile.readLines().takeLast(300).joinToString("\n") else "" }
+        }
+        return header + body
     }
+
+    fun isIgnoringBatteryOptimizations(): Boolean =
+        app.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName)
 
     private val _events = MutableStateFlow<List<StationEvent>>(emptyList())
     val events: StateFlow<List<StationEvent>> = _events.asStateFlow()
@@ -97,6 +107,11 @@ class StationHub(private val app: Context) {
             diag("старт процесу апки, версія ${appVersion()}")
             store.load()?.let { setConfig(it, save = false) }
             _events.value = withContext(Dispatchers.IO) { eventLog.all() }
+            // The system (MIUI in particular) may have killed the service: bring it back.
+            if (_config.value != null && backgroundWanted()) {
+                diag("фоновий моніторинг увімкнено в налаштуваннях, перезапуск сервісу")
+                runCatching { MonitorService.start(app) }.onFailure { diag("не вдалося запустити сервіс: ${it.message}") }
+            }
         }
         _config.value
     }

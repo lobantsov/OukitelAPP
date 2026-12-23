@@ -17,7 +17,7 @@ class FakeStationTest {
     private val key = Crypto.authKeyToKey(authKey)
     private val nonce = "EXAMPLENONCE0001"
 
-    private fun startFake(acceptToken: Boolean, received: MutableList<Pair<Int, Map<Int, Any>>>, reports: Boolean = true): ServerSocket {
+    private fun startFake(acceptToken: Boolean, received: MutableList<Pair<Int, Map<Int, Any>>>, reports: Boolean = true, hfOnly: Boolean = false): ServerSocket {
         val server = ServerSocket(0)
         thread(isDaemon = true) {
             runCatching {
@@ -25,6 +25,7 @@ class FakeStationTest {
                     val inp = s.getInputStream(); val out = s.getOutputStream()
                     val asm = FrameAssembler(); val buf = ByteArray(4096)
                     var pid = 5000
+                    var hf = 0L // like the real station: plain reads get no answer while fast mode is off
                     fun send(cmd: Int, payload: ByteArray) { out.write(Frames.build(pid++, cmd, payload)); out.flush() }
                     while (true) {
                         val n = inp.read(buf); if (n < 0) break
@@ -36,12 +37,14 @@ class FakeStationTest {
                                 send(Cmd.LOGIN_RESULT, Ttlv.encode(Ttlv.NumField(1, if (ok) 0 else -1)))
                             }
                             Cmd.WRITE, Cmd.HEARTBEAT -> {
-                                received += f.cmd to Ttlv.decode(Crypto.aesDecrypt(key, nonce.toByteArray(), f.payload))
+                                val fields = Ttlv.decode(Crypto.aesDecrypt(key, nonce.toByteArray(), f.payload))
+                                received += f.cmd to fields
+                                if (f.cmd == Cmd.WRITE) (fields[100] as? Long)?.let { hf = it }
                                 send(Cmd.WRITE_ACK, Ttlv.encode(Ttlv.NumField(1, 0)))
                             }
                             Cmd.READ -> {
                                 received += f.cmd to emptyMap()
-                                if (!reports) continue
+                                if (!reports || (hfOnly && hf == 0L)) continue
                                 val report = Ttlv.encode(Ttlv.NumField(1, 87), Ttlv.NumField(5, 120), Ttlv.BoolField(43, true))
                                 send(Cmd.REPORT, Crypto.aesEncrypt(key, nonce.toByteArray(), report))
                             }
@@ -91,15 +94,18 @@ class FakeStationTest {
         server.close()
     }
 
-    @Test fun ecoModeNeverRequestsHighFrequency() = runBlocking {
+    @Test fun ecoPulseGetsDataAndSwitchesFastModeOff() = runBlocking {
         val received = CopyOnWriteArrayList<Pair<Int, Map<Int, Any>>>()
-        val server = startFake(true, received)
-        val session = LocalSession("127.0.0.1", authKey, port = server.localPort, live = false, ecoReadIntervalMs = 200)
+        val server = startFake(true, received, hfOnly = true)
+        val session = LocalSession("127.0.0.1", authKey, port = server.localPort, live = false, ecoReadIntervalMs = 300, ecoPulseMaxMs = 2_000)
         var reports = 0
         val job = async { runCatching { session.run { reports++ } } }
-        withTimeout(5_000) { while (reports < 3) kotlinx.coroutines.delay(20) }
-        job.cancel(); session.close(); server.close()
-        assertTrue("no tag 100 writes in eco mode", received.none { it.first == Cmd.WRITE && it.second.containsKey(100) })
+        withTimeout(10_000) { while (reports < 2) kotlinx.coroutines.delay(20) }
+        withTimeout(5_000) { while (received.filter { it.first == Cmd.WRITE && it.second.containsKey(100) }.lastOrNull()?.second?.get(100) != 0L) kotlinx.coroutines.delay(20) }
+        job.cancel(); job.join(); server.close()
+        val hfWrites = received.filter { it.first == Cmd.WRITE && it.second.containsKey(100) }.map { it.second[100] }
+        // every pulse turns fast mode on and then off again
+        assertTrue(hfWrites.toString(), hfWrites.count { it == 3L } >= 2 && hfWrites.count { it == 0L } >= 2)
     }
 
     @Test fun liveModeTurnsHighFrequencyOffOnClose() = runBlocking {
