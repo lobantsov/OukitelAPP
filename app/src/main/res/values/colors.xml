@@ -1,3 +1,5 @@
 <resources>
     <color name="ic_bg">#FF0F1720</color>
+    <!-- Same as AppColors.background, so the launch screen does not flash. -->
+    <color name="window_bg">#FFF2F2F7</color>
 </resources>
