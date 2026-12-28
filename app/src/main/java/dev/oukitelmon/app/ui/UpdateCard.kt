@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -39,37 +43,32 @@ fun UpdateCard() {
     }
     LaunchedEffect(state) { (state as? UpdateState.Ready)?.let(::install) }
 
-    UpdateCardContent(state, updater.canInstall(), updater::download, ::install)
-}
-
-@Composable
-internal fun UpdateCardContent(s: UpdateState, canInstall: Boolean, onDownload: () -> Unit, onInstall: (UpdateState.Ready) -> Unit) {
+    val s = state
     if (s is UpdateState.None) return
-    val c = AppTheme.colors
-    Group {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (s) {
                 UpdateState.None -> {}
                 is UpdateState.Available -> {
-                    Text("Є нова версія ${s.release.versionName}", style = AppType.headline, color = c.label)
-                    if (s.release.notes.isNotEmpty()) Text(s.release.notes, style = AppType.subhead, color = c.secondaryLabel, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                    s.error?.let { Text(it, style = AppType.subhead, color = c.redText) }
-                    CapsuleButton("Оновити", onDownload, Modifier.fillMaxWidth())
+                    Text("Є нова версія ${s.release.versionName}", fontWeight = FontWeight.SemiBold)
+                    if (s.release.notes.isNotEmpty()) Text(s.release.notes, style = MaterialTheme.typography.bodySmall, maxLines = 6)
+                    s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Button(onClick = updater::download, modifier = Modifier.fillMaxWidth()) { Text("Оновити") }
                 }
                 is UpdateState.Downloading -> {
-                    Text("Завантаження ${s.release.versionName}: ${s.percent}%", style = AppType.headline, color = c.label)
-                    LinearProgressIndicator(
-                        progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth(),
-                        color = c.accentFill, trackColor = c.fill, drawStopIndicator = {},
-                    )
+                    Text("Завантаження ${s.release.versionName}: ${s.percent}%")
+                    LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
                 }
                 is UpdateState.Ready -> {
-                    Text("Версія ${s.release.versionName} завантажена", style = AppType.headline, color = c.label)
-                    if (!canInstall) Text(
+                    Text("Версія ${s.release.versionName} завантажена", fontWeight = FontWeight.SemiBold)
+                    if (!updater.canInstall()) Text(
                         "Android попросить один раз дозволити цій апці встановлювати оновлення.",
-                        style = AppType.subhead, color = c.secondaryLabel,
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    CapsuleButton("Встановити", { onInstall(s) }, Modifier.fillMaxWidth())
+                    Button(onClick = { install(s) }, modifier = Modifier.fillMaxWidth()) { Text("Встановити") }
                 }
             }
         }
