@@ -1,0 +1,132 @@
+{
+  "packs": [
+    "base",
+    "android",
+    "qa"
+  ],
+  "files": {
+    ".claude/rules/kb/workflow.md": "02fb5a08efdf4501b043b31d8b6c25e91b11dd6ec801bdc99a9c530098ae92f6",
+    ".claude/rules/kb/testing.md": "2f503c080f3c67b04b0085978db720f49ad619462040eb437ba0ee7573504bc5",
+    ".claude/agents/code-simplifier.md": "2a51e8d210580d9f66ac2ed1226c41f9374565fc275da30d7bb95f65c2cc87bb",
+    ".claude/agents/code-simplifier.LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    ".claude/hooks/kb/protect-files.mjs": "6597c937c86a4911d68428b06db9e53f65965535fa713ebca58b8d32347bb9e6",
+    ".claude/skills/kb-capture/SKILL.md": "6e8283da42d9c870daaf5b6996693917d620e9b45215373fc9dacbabfed06bf8",
+    ".claude/skills/project-setup/SKILL.md": "4121e641f86bea45f7684574b99279e0207a40df2e4bfbfcb71ab5a56dc9310d",
+    ".claude/skills/project-setup/references/CLAUDE.template.md": "d9bf4e665dc40cfac578be440370bd0e79065bddcbf12eb81873ec56251eff9d",
+    ".claude/skills/advisor-strategy/SKILL.md": "3bed86046d3d2ce4aaeb8cbf1c7e2bedb29ebc53d22283a308ea8f895e165a81",
+    ".claude/skills/apple-design/LICENSE": "6c57f1c4a59df247a04182c9d95a45d8e040cf6995b44f1eb51d92a02ca47365",
+    ".claude/skills/apple-design/NOTICE.md": "3532e0f8b230a913d2ae966ce8852d9b9f725f3b904cd1d6daa0295cd5cfb4f0",
+    ".claude/skills/apple-design/SKILL.md": "4b948a292e39b51ab3190b8934464935bf299eec162cdc7e8b33d618b50b78f9",
+    ".claude/skills/apple-design/assets/apple-style.css": "10852297618824f72a60366b3eb9834d45ea716a951c0166a822a166ab211fb9",
+    ".claude/skills/apple-design/assets/exemplo.html": "744f48dc24b7ae953d277e67ef97b42db20e5b6b55daed272136bc7af9727449",
+    ".claude/skills/apple-design/references/code-audit.md": "7bece904ac2b7f31107cd7d2f344f5af7b07623b75baa0b0f4163b988d7d036a",
+    ".claude/skills/apple-design/references/cross-platform.md": "6355a4a07ced4b25fe5512d7e5efa1a3bd60ed608c0e63f1c917d57d52872b15",
+    ".claude/skills/apple-design/references/heritage.md": "29c86ad782670557977a49ed3847df7231115dcc72b61c648a1c8da36bd713f7",
+    ".claude/skills/apple-design/references/hig/liquid-glass.md": "0b6ea2900d754241552c8911c53a6bf7fc9d55fbf8b619a1a35a5b13c89ba88f",
+    ".claude/skills/apple-design/references/pt-br-copy.md": "cd3a1caf93e556813da33aab3b56f286ab753d82bece6f74ddc261431f9ed2c1",
+    ".claude/skills/apple-design/references/tokens.md": "1844be2224e3b8024e4af7727952ed3ef3b23987addd48ff09beb69dc76502f2",
+    ".claude/skills/apple-design/references/web-build.md": "ddec1948935b66f8a94cc17726a967a6745c92d770854f7088d648e9458166e1",
+    ".claude/skills/apple-design/scripts/check-refs.mjs": "35f43c15942917aeb6e67e7cc2104821a3345b024b2c94da9bd5c9439cf37f78",
+    ".claude/skills/apple-design/scripts/contrast.mjs": "66f1a9abd58ff76e5fa2d5af5335c7bbf007d567164c5baa0e4d6f890f5a06fc",
+    ".claude/skills/claude-automation-recommender/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    ".claude/skills/claude-automation-recommender/SKILL.md": "38cf9bb33049aaaf543dc996851e5c3f0b4e7f3e297a88dad3501b180bbde57f",
+    ".claude/skills/claude-automation-recommender/references/hooks-patterns.md": "7b6e91b53aa0f1ed471fd66e177de17a88c1d6620ce95f5c8e8cdfebd20d939e",
+    ".claude/skills/claude-automation-recommender/references/mcp-servers.md": "aeec144d88c208adb095be5d78d3fe336175595d6a98b05acab944c4c289c312",
+    ".claude/skills/claude-automation-recommender/references/plugins-reference.md": "6570ff4c853253b3f15fb62e5d540cbf0ce3371936437791dde8fb53b7d444f3",
+    ".claude/skills/claude-automation-recommender/references/skills-reference.md": "b4b57d953526a07146d5757ca5332034b9b4b4eeba839e4bb08111398c94556f",
+    ".claude/skills/claude-automation-recommender/references/subagent-templates.md": "7f9a107d8619ff96fea07d5a17da31b269cec0ee343e5a9ff643c0d6cb4ba944",
+    ".claude/rules/kb/android.md": "fd399c9ea17d880618c5a8d75a0c06978950d8f2343ff1fc5cf80c3755c01ef7",
+    ".claude/skills/mobile-testing/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/mobile-testing/SKILL.md": "facda36464fb4e8dff793da5f78bb84d41b0e1e87e2e3bc5aa9916e6444a178a",
+    ".claude/skills/mobile-testing/references/appium-patterns.md": "4ed2f52d3b75a8be1f42eb8790c2d559575bbf2b9f0a8128bd32c21a87d89a35",
+    ".claude/skills/mobile-testing/references/detox-and-maestro.md": "8c53238003a58333300a057640a31bc3928e4d54b1f21ab7b41bd6fd29c30be0",
+    ".claude/skills/mobile-testing/references/device-farm.md": "21b1de214dcd728fe6b120192ea6c51eb59d6103740ad16d4df7fe120c3e7e7b",
+    ".claude/skills/mobile-testing/references/mobile-patterns.md": "2b6c600bed497504faa1f886c6191013034830a0654d9d470363890b239fa6b9",
+    ".claude/skills/qa-project-context/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/qa-project-context/SKILL.md": "6e5b2d4bb7f9ffc52144e242fb5a0c969c9920b5fdf2dea82e229ea7e3e1c8bc",
+    ".claude/skills/qa-project-context/references/examples.md": "be4001f6a891d494f7c4ecd2e81ad68bf66c9196697a22d0ae336d9218f3579d",
+    ".claude/skills/unit-testing/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/unit-testing/SKILL.md": "6ae2bf6de212f3d2e1202f8964c56063cc22331d7b484e687a0b8c58992f9f21",
+    ".claude/skills/unit-testing/references/patterns.md": "dc63c1a3bac0ee1bfe22745bfa4d58f5da2ef6828f5150add48289b58cee44b4",
+    ".claude/skills/bug-reproduction/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/bug-reproduction/SKILL.md": "2352d40a2266ddfe50d7f950af5971df06d5d238c35bd510ff8efaa4e2693cb8",
+    ".claude/skills/bug-reproduction/references/bisect.md": "3566409791be1664acd82356890a531f3dfbf48ee12d8718d530cc464bd79478",
+    ".claude/skills/bug-reproduction/references/determinism.md": "543436897fe8db9f8fd7d7eb37845394e21653b436e037963e561c73bf4965a6",
+    ".claude/skills/bug-reproduction/references/intake.md": "c07a2cf094e3102414139a25ff5e5b3bff02bae5fbc8070feb955c9a49f12e3b",
+    ".claude/skills/bug-reproduction/references/regression-evidence.md": "15c5b9c8d59e4d08e74015f35b0059ceae8282e022a61ff1ac610719ad6eb826",
+    ".claude/skills/bug-reproduction/references/ticket-writeback.md": "820d2f274972194f2d99aac03ec227454314950e7bae0200113e690e79644706",
+    ".claude/skills/bug-reproduction/scripts/regression-check.mjs": "4964767ca6550e81dfa6397b415ed2ae7a99e1eaa5df76bc5381f3249b46a232",
+    ".claude/skills/test-reliability/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/test-reliability/SKILL.md": "3e33645460ef078b0895e99cbd1ee4331bd6188a2836732372d9e4b495cacf01",
+    ".claude/skills/test-reliability/references/flaky-test-runbook.md": "c2ab8da52e090937d53914b7b7629fd96960674635cc1b4ee4ba73f5487474ba",
+    ".claude/skills/coverage-analysis/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/coverage-analysis/SKILL.md": "c3e1e60a893968bb49e4f0e66b9499d45827c7af1d3ebc32c9da4aeede2d9f7d",
+    ".claude/skills/coverage-analysis/references/ci-gating.md": "29839cc48ce36bd21625ab2dc60c3b79e97dbddcd10f4879a2b952bcc1cf05d2",
+    ".claude/skills/coverage-analysis/references/mutation-testing.md": "da5ef6da94cb9f9291e9c26143e403f5a9681f7a21ee1869d252342f1dcbc74d",
+    ".claude/skills/coverage-analysis/references/tool-config.md": "d3732a7321e792216d3defc05c1177fddfa4f7052b51e14f98a7d73b31f68038",
+    ".claude/skills/ai-qa-review/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/ai-qa-review/SKILL.md": "07a40a415272e346b6120ec867054bced297276029e725a793efb80180af7782",
+    ".claude/skills/ai-qa-review/references/mutation-testing.md": "161d9cad8061d31892ea42ced42da7ecd03110089cc0ba27f10d46f312c9a155",
+    ".claude/skills/ai-qa-review/references/smell-examples.md": "bbb31ba40f81ac2ce53ff1a533abf91b065cc6344c3e32e49577cc6ec41cffeb",
+    ".claude/skills/ai-qa-review/references/testability-refactors.md": "531ea6e918ad1c60b43c73c96f07677e97051f5d85afbd22f679d90443847cc5",
+    ".claude/skills/security-testing/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/security-testing/SKILL.md": "7c19887b2baabd4575b0bdbf5f0497112f9d63017fb87660328fb06b82c036b4",
+    ".claude/skills/security-testing/references/account-switch.md": "0faaa3c678a5863e3afdf946dda1bce07e0bd7aa01ce46d6fa77ec62f90db2d1",
+    ".claude/skills/security-testing/references/advisory-response.md": "17c8552611fc4dd008586d327c76099e38107424b4231536b4e33f601912d81d",
+    ".claude/skills/security-testing/references/auth-tests.md": "d4a9cbd95afa724da50fbf5dd5e8668c684ae8bdbe497ee74bfd33f627f276e4",
+    ".claude/skills/security-testing/references/owasp-tests.md": "a4761bc21e008916462fc7d95cdaa54b6ead04332c9b946965526c4c678009b9",
+    ".claude/skills/security-testing/references/scanning-and-ci.md": "db498aa6c34b19276c0544b4e557980c5b3cd43a5c6b7b095c4996357d421190",
+    ".claude/skills/release-readiness/LICENSE": "52fd5fda33c7713213a16fdf77aa2d34718cebfce8d5dfc29acae10a06f8111b",
+    ".claude/skills/release-readiness/SKILL.md": "601a498037d980daa29ec1d6539024b43a35d7c4d9f4d82ecd6d6d2477aff019",
+    ".claude/skills/release-readiness/references/communication-templates.md": "3e0d27cf704661708654948266ab433536ae5b91e8578aae2e3777909aa029d6",
+    ".claude/skills/release-readiness/references/rollout-automation.md": "03e1cddb6753ab66feaeac65239365c64f3f3920ce80060736470d7c1a0dd0f4"
+  },
+  "settings": [
+    {
+      "file": ".claude/settings.json",
+      "path": [
+        "permissions",
+        "ask"
+      ],
+      "value": "Bash(git push *)"
+    },
+    {
+      "file": ".claude/settings.json",
+      "path": [
+        "permissions",
+        "ask"
+      ],
+      "value": "PowerShell(git push *)"
+    },
+    {
+      "file": ".claude/settings.json",
+      "path": [
+        "hooks",
+        "PreToolUse"
+      ],
+      "value": {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/kb/protect-files.mjs"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "file": ".mcp.json",
+      "path": [
+        "mcpServers"
+      ],
+      "key": "context7",
+      "value": {
+        "type": "http",
+        "url": "https://mcp.context7.com/mcp"
+      }
+    }
+  ]
+}
